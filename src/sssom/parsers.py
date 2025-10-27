@@ -146,8 +146,6 @@ def _open_input(input: Union[str, Path, TextIO]) -> io.StringIO:
 
     if isinstance(input, str):
         if input.startswith("http://") or input.startswith("https://"):
-            # It's a URL
-            data = requests.get(input, timeout=30).content
             return io.StringIO(data.decode("utf-8"))
         elif "\n" in input or "\r" in input:
             # It's string data
