@@ -526,9 +526,8 @@ def to_ontoportal_json(msdf: MappingSetDataFrame) -> List[Dict]:
 # Support methods
 
 
-def get_writer_function(
-    *, output_format: Optional[str] = None, output: TextIO
-) -> Tuple[MSDFWriter, str]:
+def get_writer_function(*, output_format: Optional[str]=None, output: TextIO
+    ) ->Tuple[MSDFWriter, str]:
     """Get appropriate writer function based on file format.
 
     :param output: Output file
@@ -536,25 +535,8 @@ def get_writer_function(
     :raises ValueError: Unknown output format
     :return: Type of writer function
     """
-    if output_format is None:
-        output_format = get_file_extension(output)
-
-    if output_format == "tsv":
-        return write_table, output_format
-    elif output_format in RDF_FORMATS:
-        return write_rdf, output_format
-    elif output_format == "rdf":
-        return write_rdf, SSSOM_DEFAULT_RDF_SERIALISATION
-    elif output_format == "json":
-        return write_json, output_format
-    elif output_format == "fhir_json":
-        return write_fhir_json, output_format
-    elif output_format == "ontoportal_json":
-        return write_ontoportal_json, output_format
-    elif output_format == "owl":
-        return write_owl, SSSOM_DEFAULT_RDF_SERIALISATION
-    else:
-        raise ValueError(f"Unknown output format: {output_format}")
+    """TODO: Implement this function"""
+    pass
 
 
 def write_tables(sssom_dict: Dict[str, MappingSetDataFrame], output_dir: Union[str, Path]) -> None:

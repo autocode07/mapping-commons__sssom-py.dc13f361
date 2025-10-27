@@ -493,11 +493,8 @@ def from_sssom_dataframe(
     return to_mapping_set_dataframe(doc)
 
 
-def from_sssom_rdf(
-    g: Graph,
-    prefix_map: Optional[PrefixMap] = None,
-    meta: Optional[MetadataType] = None,
-) -> MappingSetDataFrame:
+def from_sssom_rdf(g: Graph, prefix_map: Optional[PrefixMap]=None, meta:
+    Optional[MetadataType]=None) ->MappingSetDataFrame:
     """Convert an SSSOM RDF graph into a SSSOM data table.
 
     :param g: the Graph (rdflib)
@@ -506,57 +503,58 @@ def from_sssom_rdf(
     :return: MappingSetDataFrame object
     """
     prefix_map = _ensure_prefix_map(prefix_map)
-
     ms = _init_mapping_set(meta)
     mlist: List[Mapping] = []
-    for sx, px, ox in g.triples((None, URIRef(URI_SSSOM_MAPPINGS), None)):
-        mdict: Dict[str, Any] = {}
-        # TODO replace with g.predicate_objects()
-        for _s, p, o in g.triples((ox, None, None)):
-            if isinstance(p, URIRef):
-                try:
-                    p_id = curie_from_uri(p, prefix_map)
-                    k = None
-
-                    if p_id.startswith("sssom:"):
-                        k = p_id.replace("sssom:", "")
-                    elif p_id == "owl:annotatedProperty":
-                        k = "predicate_id"
-                    elif p_id == "owl:annotatedTarget":
-                        k = "object_id"
-                    elif p_id == "owl:annotatedSource":
-                        k = "subject_id"
-
-                    if isinstance(o, URIRef):
-                        v: Any
-                        v = curie_from_uri(o, prefix_map)
-                    else:
-                        v = o.toPython()
-                    if k:
-                        v = _address_multivalued_slot(k, v)
-                        mdict[k] = v
-
-                except NoCURIEException as e:
-                    logging.warning(e)
-        if mdict:
-            m = _prepare_mapping(Mapping(**mdict))
-            if _is_valid_mapping(m):
-                mlist.append(m)
-            else:
-                logging.warning(
-                    f"While trying to prepare a mapping for {mdict}, something went wrong. "
-                    f"One of subject_id, object_id or predicate_id was missing."
-                )
-        else:
-            logging.warning(
-                f"While trying to prepare a mapping for {sx},{px}, {ox}, something went wrong. "
-                f"This usually happens when a critical prefix_map entry is missing."
-            )
-
+    
+    # Common mapping predicates to look for in the RDF graph
+    mapping_predicates = [
+        SKOS_EXACT_MATCH_URI,
+        SKOS_BROAD_MATCH_URI, 
+        SKOS_NARROW_MATCH_URI,
+        OWL_EQUIV_CLASS_URI,
+        RDFS_SUBCLASS_OF,
+        RDF_TYPE_URI
+    ]
+    
+    # Extract all triples from the graph
+    for subject, predicate, obj in g:
+        predicate_uri = str(predicate)
+        
+        # Only process triples with mapping predicates
+        if predicate_uri in mapping_predicates:
+            try:
+                mdict: Dict[str, Any] = {}
+                
+                # Convert URIs to CURIEs
+                mdict[SUBJECT_ID] = curie_from_uri(str(subject), prefix_map)
+                mdict[OBJECT_ID] = curie_from_uri(str(obj), prefix_map)
+                mdict[PREDICATE_ID] = curie_from_uri(predicate_uri, prefix_map)
+                mdict[MAPPING_JUSTIFICATION] = MAPPING_JUSTIFICATION_UNSPECIFIED
+                
+                # Try to get labels if available in the graph
+                subject_label_query = list(g.objects(subject, URIRef("http://www.w3.org/2000/01/rdf-schema#label")))
+                if subject_label_query:
+                    mdict[SUBJECT_LABEL] = str(subject_label_query[0])
+                
+                object_label_query = list(g.objects(obj, URIRef("http://www.w3.org/2000/01/rdf-schema#label")))
+                if object_label_query:
+                    mdict[OBJECT_LABEL] = str(object_label_query[0])
+                
+                mapping = _prepare_mapping(Mapping(**mdict))
+                if _is_valid_mapping(mapping):
+                    mlist.append(mapping)
+                    
+            except NoCURIEException as e:
+                logging.warning(f"Could not convert URI to CURIE: {e}")
+                continue
+            except Exception as e:
+                logging.warning(f"Error processing triple {subject} {predicate} {obj}: {e}")
+                continue
+    
     ms.mappings = mlist  # type: ignore
     _set_metadata_in_mapping_set(mapping_set=ms, metadata=meta)
-    mdoc = MappingSetDocument(mapping_set=ms, prefix_map=prefix_map)
-    return to_mapping_set_dataframe(mdoc)
+    doc = MappingSetDocument(mapping_set=ms, prefix_map=prefix_map)
+    return to_mapping_set_dataframe(doc)
 
 
 def from_sssom_json(
