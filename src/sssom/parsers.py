@@ -199,21 +199,6 @@ def _read_pandas_and_metadata(input: io.StringIO, sep: str = None):
     """
     table_stream, metadata_stream = _separate_metadata_and_table_from_stream(input)
 
-    try:
-        df = pd.read_csv(table_stream, sep=sep)
-        df.fillna("", inplace=True)
-    except EmptyDataError as e:
-        logging.warning(f"Seems like the dataframe is empty: {e}")
-        df = pd.DataFrame(
-            columns=[
-                SUBJECT_ID,
-                SUBJECT_LABEL,
-                PREDICATE_ID,
-                OBJECT_ID,
-                MAPPING_JUSTIFICATION,
-            ]
-        )
-
     if isinstance(df, pd.DataFrame):
         sssom_metadata = _read_metadata_from_table(metadata_stream)
         return df, sssom_metadata
