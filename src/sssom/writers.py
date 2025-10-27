@@ -596,9 +596,9 @@ def _get_separator(serialisation: Optional[str] = None) -> str:
     if serialisation == "csv":
         sep = ","
     elif serialisation == "tsv" or serialisation is None:
-        sep = "\t"
-    else:
         raise ValueError(f"Unknown table format: {serialisation}, should be one of tsv or csv")
+    else:
+        sep = "\t"
     return sep
 
 
